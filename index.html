@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weekly Check-In</title>
+<style>
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    max-width: 400px;
+    margin: 40px auto;
+    padding: 20px;
+    text-align: center;
+  }
+  h2 { margin-bottom: 4px; }
+  p.sub { color: #666; margin-top: 0; }
+  input {
+    width: 100%;
+    padding: 12px;
+    font-size: 16px;
+    margin: 12px 0;
+    box-sizing: border-box;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+  }
+  button {
+    width: 100%;
+    padding: 14px;
+    font-size: 16px;
+    background: #4285F4;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  button:disabled { background: #999; }
+  #status { margin-top: 20px; font-weight: bold; min-height: 24px; }
+  .success { color: #0a7d2c; }
+  .error { color: #c5221f; }
+</style>
+</head>
+<body>
+  <h2>Weekly Check-In</h2>
+  <p class="sub">Enter your name and tap Check In while you're at the venue.</p>
+  <input type="text" id="name" placeholder="Type your full name" autocomplete="name">
+  <button id="checkinBtn" onclick="checkIn()">Check In</button>
+  <div id="status"></div>
+
+  <script>
+    // Paste your Apps Script Web App "exec" URL here after deploying.
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxk5Ao7w6YkielYD7qQeJf2fvLpqtDU6DQHAPhXvQop6lqUM0igo72lptBlX-wx9PGMRw/exec';
+
+    function checkIn() {
+      const name = document.getElementById('name').value.trim();
+      const status = document.getElementById('status');
+      const btn = document.getElementById('checkinBtn');
+
+      if (!name) {
+        status.className = 'error';
+        status.innerText = 'Please enter your name.';
+        return;
+      }
+
+      if (!navigator.geolocation) {
+        status.className = 'error';
+        status.innerText = 'Your browser does not support location services.';
+        return;
+      }
+
+      btn.disabled = true;
+      status.className = '';
+      status.innerText = 'Getting your location...';
+
+      navigator.geolocation.getCurrentPosition(
+        function (pos) {
+          status.innerText = 'Submitting...';
+
+          fetch(API_URL, {
+            method: 'POST',
+            // text/plain avoids a CORS preflight request, which Apps Script
+            // web apps don't handle. Do not change this to application/json.
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              name: name,
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              accuracy: pos.coords.accuracy
+            })
+          })
+            .then(function (res) { return res.json(); })
+            .then(function (result) {
+              status.className = result.success ? 'success' : 'error';
+              status.innerText = result.message;
+              btn.disabled = false;
+            })
+            .catch(function (err) {
+              status.className = 'error';
+              status.innerText = 'Network error — please try again.';
+              btn.disabled = false;
+            });
+        },
+        function () {
+          status.className = 'error';
+          status.innerText = 'Location access denied. You must allow location access to check in.';
+          btn.disabled = false;
+        },
+        { enableHighAccuracy: true, timeout: 15000 }
+      );
+    }
+  </script>
+</body>
+</html>
